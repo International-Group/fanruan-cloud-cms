@@ -32,6 +32,8 @@ module.exports = {
     await strapi.service('api::gallery.versions').initialize();
     await initializeDoraLibrary(strapi);
     await reserveSchemaTables(strapi, 'solution_pages');
+    await reserveSchemaTables(strapi, 'customer_interviews');
+    await reserveSchemaTables(strapi, 'customer_interview_industries');
     userBehaviorQueue.start(strapi);
     strapi.service('api::gallery.notifications').start();
   },
