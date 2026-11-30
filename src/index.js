@@ -34,6 +34,7 @@ module.exports = {
     await reserveSchemaTables(strapi, 'solution_pages');
     await reserveSchemaTables(strapi, 'customer_interviews');
     await reserveSchemaTables(strapi, 'customer_interview_industries');
+    await reserveSchemaTables(strapi, 'blog_');
     userBehaviorQueue.start(strapi);
     strapi.service('api::gallery.notifications').start();
   },
