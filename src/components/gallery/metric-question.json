@@ -1,0 +1,12 @@
+{
+  "collectionName": "components_gallery_metric_questions",
+  "info": {
+    "displayName": "Metric question"
+  },
+  "attributes": {
+    "question": {
+      "type": "text",
+      "required": true
+    }
+  }
+}

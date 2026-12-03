@@ -1,0 +1,19 @@
+{
+  "collectionName": "components_gallery_metric_inputs",
+  "info": {
+    "displayName": "Metric input"
+  },
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "type": {
+      "type": "enumeration",
+      "enum": ["number", "string", "date", "boolean"]
+    },
+    "description": {
+      "type": "text"
+    }
+  }
+}

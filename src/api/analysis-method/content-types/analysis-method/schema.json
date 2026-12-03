@@ -1,0 +1,36 @@
+{
+  "kind": "collectionType",
+  "collectionName": "analysis_methods",
+  "info": {
+    "singularName": "analysis-method",
+    "pluralName": "analysis-methods",
+    "displayName": "Analysis Method"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "code": {
+      "type": "uid",
+      "targetField": "name",
+      "required": true
+    },
+    "description": {
+      "type": "text"
+    },
+    "aliases": {
+      "type": "component",
+      "component": "shared.tag",
+      "repeatable": true
+    },
+    "translations": {
+      "type": "component",
+      "component": "shared.localized-label",
+      "repeatable": true
+    }
+  }
+}

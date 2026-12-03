@@ -1,0 +1,18 @@
+{
+  "collectionName": "components_gallery_metric_sources",
+  "info": {
+    "displayName": "Metric source"
+  },
+  "attributes": {
+    "title": {
+      "type": "string",
+      "required": true
+    },
+    "url": {
+      "type": "string"
+    },
+    "notes": {
+      "type": "text"
+    }
+  }
+}

@@ -1,5 +1,6 @@
 'use strict';
 const { randomUUID, createHash } = require('node:crypto');
+const { isDeepStrictEqual } = require('node:util');
 const v = require('../utils/validation');
 const { storage, hashFile } = require('../utils/storage');
 const UID = name => `api::gallery-${name}.gallery-${name}`;
@@ -7,6 +8,23 @@ const now = () => new Date().toISOString();
 const editable = row => ['draft', 'changes_requested'].includes(row.reviewStatus);
 const uniqueError = e => /unique|duplicate/i.test(e.message || '');
 const accountAvatar = value => { try { return v.profileAvatar(value); } catch { return ''; } };
+const metadataRelations = Object.entries(v.metadataRelations);
+const metadataTextLists = Object.entries(v.metadataTextLists);
+const templateMetadataPopulate = Object.fromEntries(
+  [...metadataRelations, ...metadataTextLists].map(([, { field }]) => [field, true])
+);
+const metadataFromTemplate = template => ({
+  summary: template.summary || '',
+  ...Object.fromEntries(metadataRelations.map(([key, { field }]) => [key, template[field].map(entry => entry.documentId)])),
+  ...Object.fromEntries(metadataTextLists.map(([key, { field, attribute }]) => [
+    key, [...new Set(template[field].map(entry => entry[attribute].trim()).filter(Boolean))],
+  ])),
+});
+
+// An untouched field in a new revision must not overwrite a later CMS edit.
+const changedMetadata = payload => Object.fromEntries(
+  Object.entries(v.metadata(payload)).filter(([field, value]) => !isDeepStrictEqual(value, payload.metadataBaseline?.[field]))
+);
 
 module.exports = ({ strapi }) => {
   const q = name => strapi.db.query(UID(name));
@@ -14,6 +32,21 @@ module.exports = ({ strapi }) => {
   const operations = () => strapi.service('api::gallery.creator-operations');
   const versions = () => strapi.service('api::gallery.versions');
   const notifications = () => strapi.service('api::gallery.notifications');
+  const validateMetadata = async metadata => {
+    for (const [key, { maxLength }] of metadataTextLists) {
+      const values = metadata[key];
+      if (values && (values.length > 50 || values.some(value => value.length > maxLength))) {
+        v.fail(422, `${key} accepts up to 50 items of ${maxLength} characters each`);
+      }
+    }
+    for (const [key, { uid }] of metadataRelations) {
+      const ids = metadata[key];
+      if (!ids?.length) continue;
+      if (ids.length > 50) v.fail(422, `${key} accepts up to 50 document IDs`);
+      const count = await strapi.db.query(uid).count({ where: { documentId: { $in: ids } } });
+      if (count !== ids.length) v.fail(422, `${key} contains an unknown document ID`);
+    }
+  };
   const getProfile = owner => q('profile').findOne({ where: { owner } });
   const getSubmission = async (key, actor) => {
     const row = await q('submission').findOne({ where: { key, ...(actor.canReview ? {} : { owner: actor.owner }) } });
@@ -115,7 +148,7 @@ module.exports = ({ strapi }) => {
       ...(p.mime.startsWith('image/') ? { width: p.width, height: p.height } : {}),
     } });
   };
-  const publish = async (row, work, profile, renderUrl) => {
+  const publish = async (row, work, profile, renderUrl, metadata) => {
     const payload = row.payload;
     const cover = await media(payload.assets.find(a => a.kind === 'cover'));
     const file = payload.submissionType === 'link' ? null : await media(payload.assets.find(a => a.kind === 'template'));
@@ -129,15 +162,22 @@ module.exports = ({ strapi }) => {
       seo: { metaTitle: payload.title, metaDescription: payload.description.slice(0, 300), shareImage: cover.id },
       // No translated source ID: lifecycle intentionally skips JianDaoYun synchronization.
     };
+    if (metadata.summary !== undefined) data.summary = metadata.summary || null;
+    for (const [key, { field }] of metadataRelations) {
+      if (metadata[key] !== undefined) data[field] = { set: metadata[key] };
+    }
+    for (const [key, { field, attribute }] of metadataTextLists) {
+      if (metadata[key] !== undefined) data[field] = metadata[key].map(value => ({ [attribute]: value }));
+    }
     const documents = strapi.documents('api::template.template');
     let result;
     if (work.templateDocumentId) result = await documents.update({ documentId: work.templateDocumentId, data, status: 'published' });
     else result = await documents.create({ data, status: 'published' });
     if (!result?.documentId) v.fail(502, 'Template publication failed');
-    const published = await documents.findOne({ documentId: result.documentId, status: 'published' });
+    const published = await documents.findOne({ documentId: result.documentId, status: 'published', populate: templateMetadataPopulate });
     if (!published || published.template_status !== 'public') v.fail(502, 'Template publication failed');
     await q('work').update({ where: { id: work.id }, data: { templateDocumentId: published.documentId, currentSubmission: row.key, publicationStatus: 'published' } });
-    return published.slug;
+    return { slug: published.slug, metadata: metadataFromTemplate(published) };
   };
   const service = {
     async me(actor) { const p = await getProfile(actor.owner); return { avatarUrl: accountAvatar(actor.avatar), ...await operations().permissions(actor.owner), needsOnboarding: !p?.payload?.onboardingCompleted, profileHandle: p?.handle || null }; },
@@ -200,14 +240,19 @@ module.exports = ({ strapi }) => {
       await operations().requireSubmission(actor.owner);
       const payload = v.draft(input); if (v.revision(input.revision) !== 0) v.fail(409, 'New draft revision must be zero');
       await ensureOnboarded(actor.owner);
-      const result = await withOperation(actor, 'create', key, input, () => newRow(actor.owner, payload));
+      const result = await withOperation(actor, 'create', key, input, async () => {
+        await validateMetadata(payload);
+        return newRow(actor.owner, payload);
+      });
       return submissionDTO(result);
     },
     async update(actor, key, input) {
       return submissionDTO(await strapi.db.transaction(async () => {
         const row = await ownSubmission(key, actor);
         if (!editable(row)) v.fail(409, 'Submission cannot be edited in this state');
-        return cas('submission', row, { payload: { ...row.payload, ...v.draft({ ...row.payload, ...input }) } }, input.revision);
+        const payload = { ...row.payload, ...v.draft({ ...row.payload, ...input }) };
+        await validateMetadata(changedMetadata(payload));
+        return cas('submission', row, { payload }, input.revision);
       }));
     },
     async upload(actor, id, input, file, key) {
@@ -253,6 +298,7 @@ module.exports = ({ strapi }) => {
         const row = await ownSubmission(id, actor);
         if (!editable(row)) v.fail(409, 'Submission is not editable');
         v.ready(row.payload);
+        await validateMetadata(changedMetadata(row.payload));
         // Revalidate attachment type against product even if the product changed after upload.
         for (const item of row.payload.assets.filter(a => a.kind === 'template' && row.payload.submissionType !== 'link')) {
           const asset = await assetRecord(item.id);
@@ -288,21 +334,24 @@ module.exports = ({ strapi }) => {
         const renderUrl = input.action === 'approved' ? v.renderUrl(input.renderUrl ?? (row.payload.submissionType === 'link' ? row.payload.submittedRenderUrl : '')) : '';
         await cas('submission', row, {}, input.revision, null);
         let workKey = row.workKey; let slug = row.payload.publicSlug;
+        let publishedMetadata;
         if (input.action === 'approved') {
           const profile = await ensureOnboarded(row.owner);
           v.ready(row.payload);
+          const metadata = { ...changedMetadata(row.payload), ...v.metadata(input) };
+          await validateMetadata(metadata);
           let work;
           if (workKey) work = await touchWork(await getWork(workKey, actor));
           else {
             workKey = randomUUID();
             work = await q('work').create({ data: { key: workKey, owner: row.owner, revision: 1 } });
           }
-          slug = await publish(row, work, profile, renderUrl);
+          ({ slug, metadata: publishedMetadata } = await publish(row, work, profile, renderUrl, metadata));
         }
         const reviewed = await q('submission').update({ where: { id: row.id }, data: {
           reviewStatus: input.action, workKey,
           ...(input.action !== 'changes_requested' ? { activeKey: null } : {}),
-          payload: { ...row.payload, ...(input.action === 'approved' ? { renderUrl } : {}), ...(slug ? { publicSlug: slug } : {}), reviews: history(row.payload, input.action, actor, reason) },
+          payload: { ...row.payload, ...(publishedMetadata ? { ...publishedMetadata, renderUrl } : {}), ...(slug ? { publicSlug: slug } : {}), reviews: history(row.payload, input.action, actor, reason) },
         } });
         await versions().record(reviewed, `review_${input.action}`, actor.owner);
         await notifications().enqueue(reviewed, input.action, reason, reviewed.payload.reviews.at(-1).createdAt);
@@ -319,7 +368,12 @@ module.exports = ({ strapi }) => {
           if (existing) return submissionDTO(existing);
           await touchWork(work);
           const source = await ownSubmission(work.currentSubmission, actor);
-          const row = await newRow(actor.owner, source.payload, id);
+          const template = await strapi.documents('api::template.template').findOne({
+            documentId: work.templateDocumentId, status: 'draft', populate: templateMetadataPopulate,
+          });
+          if (!template) v.fail(404, 'Template not found');
+          const metadataBaseline = metadataFromTemplate(template);
+          const row = await newRow(actor.owner, { ...source.payload, ...metadataBaseline, metadataBaseline }, id);
           return submissionDTO(row);
         });
       } catch (error) {

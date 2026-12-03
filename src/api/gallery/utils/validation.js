@@ -1,8 +1,21 @@
  'use strict';
 const template = require('../../template/content-types/template/schema.json');
+const businessQuestion = require('../../../components/gallery/business-question.json');
 const goals = ['learn', 'find_templates', 'share_work', 'find_opportunities', 'build_portfolio', 'explore'];
 const socials = ['linkedin', 'bluesky', 'facebook', 'x'];
 const fields = ['title', 'description', 'product', 'supportedVersion', 'language', 'industry', 'scenario', 'instructions', 'authorName'];
+const metadataRelations = {
+  businessTopics: { field: 'business_topics', uid: template.attributes.business_topics.target },
+  metrics: { field: 'metrics', uid: template.attributes.metrics.target },
+  industries: { field: 'industries', uid: template.attributes.industries.target },
+  departments: { field: 'departments', uid: template.attributes.departments.target },
+  chartTypes: { field: 'chart_types', uid: template.attributes.chart_types.target },
+  analysisMethods: { field: 'analysis_methods', uid: template.attributes.analysis_methods.target },
+};
+const metadataTextLists = {
+  businessQuestions: { field: 'business_questions', attribute: 'question', maxLength: businessQuestion.attributes.question.maxLength },
+  searchKeywords: { field: 'search_keywords', attribute: 'tag', maxLength: 255 },
+};
 const fail = (status, message) => { const error = new Error(message); error.status = status; error.expose = true; throw error; };
 const text = (value, max, field, required = false) => {
   if (value === undefined) value = '';
@@ -16,6 +29,25 @@ const link = (value, field, allowLocal = false) => {
   try { const u = new URL(result); if ((u.protocol === 'https:' || (allowLocal && u.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(u.hostname))) && !u.username && !u.password) return u.href; } catch {}
   fail(422, `${field} must be an HTTPS URL`);
 };
+const metadata = input => {
+  const result = {};
+  if (input.summary !== undefined) result.summary = text(input.summary, template.attributes.summary.maxLength, 'summary');
+  for (const field of Object.keys(metadataRelations)) {
+    const ids = input[field];
+    if (ids === undefined) continue;
+    if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !/^[a-z0-9]{1,64}$/i.test(id))) {
+      fail(422, `Invalid ${field}; provide an array of document IDs`);
+    }
+    result[field] = [...new Set(ids)];
+  }
+  for (const field of Object.keys(metadataTextLists)) {
+    const values = input[field];
+    if (values === undefined) continue;
+    if (!Array.isArray(values)) fail(422, `Invalid ${field}; provide an array of strings`);
+    result[field] = [...new Set(values.map(value => text(value, Infinity, field, true)))];
+  }
+  return result;
+};
 const draft = input => {
   const result = {};
   for (const f of fields) result[f] = text(input[f], ['description', 'instructions'].includes(f) ? 20000 : 200, f);
@@ -26,7 +58,7 @@ const draft = input => {
   // Drafts may retain an incomplete address; submission and approval validate the page URL.
   result.submittedRenderUrl = text(input.submittedRenderUrl, 2048, 'submittedRenderUrl');
   result.rightsConfirmed = input.rightsConfirmed;
-  return result;
+  return { ...result, ...metadata(input) };
 };
 const ready = payload => {
   for (const f of ['title', 'description', 'product', 'supportedVersion', 'language', 'industry', 'scenario', 'authorName']) if (!payload[f]) fail(422, `${f} is required`);
@@ -58,4 +90,4 @@ const renderUrl = value => {
   if (u.hostname === 'localhost' || u.hostname.endsWith('.localhost') || u.hostname.endsWith('.local') || !u.hostname.includes('.') || /^\d+\.\d+\.\d+\.\d+$/.test(u.hostname) || /\/gallery\/(?:works|assets)(?:\/|$)/i.test(u.pathname) || /\.(?:png|jpe?g|webp|gif|svg|mbi|mfvs|fvs|cpt|cptx|frmx|zip)$/i.test(u.pathname)) fail(422, 'Use a deployed rendering page, not a Gallery image preview or file URL');
   return result;
 };
-module.exports = { profileAvatar: value => link(value, 'avatarUrl', true), renderUrl, fail, text, revision, draft, ready, profile, publicProfile, page };
+module.exports = { profileAvatar: value => link(value, 'avatarUrl', true), renderUrl, fail, text, revision, draft, metadata, metadataRelations, metadataTextLists, ready, profile, publicProfile, page };

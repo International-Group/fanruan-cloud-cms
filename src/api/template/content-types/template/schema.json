@@ -92,6 +92,16 @@
         "Education"
       ]
     },
+    "industries": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::industry.industry"
+    },
+    "departments": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::department.department"
+    },
     "language": {
       "type": "enumeration",
       "required": true,
@@ -141,6 +151,42 @@
     "description": {
       "type": "richtext",
       "required": false
+    },
+    "summary": {
+      "type": "string",
+      "maxLength": 240
+    },
+    "business_questions": {
+      "type": "component",
+      "component": "gallery.business-question",
+      "repeatable": true
+    },
+    "chart_types": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::chart-type.chart-type"
+    },
+    "analysis_methods": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::analysis-method.analysis-method"
+    },
+    "search_keywords": {
+      "type": "component",
+      "component": "shared.tag",
+      "repeatable": true
+    },
+    "business_topics": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::business-topic.business-topic",
+      "inversedBy": "templates"
+    },
+    "metrics": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::metric.metric",
+      "inversedBy": "templates"
     },
     "download_link": {
       "type": "string",

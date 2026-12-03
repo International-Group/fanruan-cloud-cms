@@ -2,6 +2,7 @@
 const userBehaviorQueue = require('./api/user-behavior/utils/user-behavior-queue');
 const { createSlugHistoryMiddleware } = require('./api/template/utils/slug-history');
 const { createSolutionPagePathMiddleware } = require('./api/solution-page/utils/path');
+const { createBusinessTopicHierarchyMiddleware } = require('./api/business-topic/utils/hierarchy');
 const initializeDoraLibrary = require('./api/dora-scenario/utils/initialize');
 const reserveSchemaTables = require('./utils/reserve-schema-tables');
 
@@ -15,6 +16,7 @@ module.exports = {
   register({ strapi }) {
     strapi.documents.use(createSlugHistoryMiddleware(strapi));
     strapi.documents.use(createSolutionPagePathMiddleware(strapi));
+    strapi.documents.use(createBusinessTopicHierarchyMiddleware(strapi));
     strapi.documents.use((context, next) => strapi.service('api::gallery.creator-operations').middleware(context, next));
     strapi.documents.use((context, next) => strapi.service('api::gallery.versions').middleware(context, next));
   },

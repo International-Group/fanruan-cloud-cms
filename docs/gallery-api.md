@@ -63,6 +63,68 @@
 
 模板文件按产品扩展名、100 MB 上限及 ZIP 结构/XML 文件头验证；不会执行或解压上传内容。封面/截图/横幅 PNG/JPEG/WebP 最大 5 MB，经解码重新编码为 WebP，截图最多五张。
 
+## 模板搜索元数据
+
+在 Strapi Content Manager 中维护 **Business Topic**、**Metric**、**Chart Type** 和 **Analysis Method**，再在 **Template** 上选择关联。词表通过稳定的 `code` 支持筛选，同义词和多语言标签在词表维护。模板关联实际使用的指标、图表类型和分析方法。业务问题记录这份模板可以回答什么，搜索关键词记录这份模板特有的替代叫法。
+
+投稿创建、保存草稿和审核通过支持以下可选字段：
+
+```json
+{
+  "summary": "Compare inventory aging across warehouses.",
+  "businessTopics": ["<Business Topic documentId>"],
+  "metrics": ["<Metric documentId>"],
+  "industries": ["<Industry documentId>"],
+  "departments": ["<Department documentId>"],
+  "businessQuestions": ["Which warehouse has the most aged stock?"],
+  "chartTypes": ["<Chart Type documentId>"],
+  "analysisMethods": ["<Analysis Method documentId>"],
+  "searchKeywords": ["Stock ageing", "庫存積壓"]
+}
+```
+
+摘要最多 240 个字符。写入或替换时，每个数组最多 50 项。关联字段传词表的 Strapi `documentId`；业务问题和搜索关键词传字符串，每项分别最多 500 和 255 个字符。发布后的 Template 将业务问题保存为 `business_questions[].question`，搜索关键词保存为 `search_keywords[].tag`，图表类型和分析方法分别保存为 `chart_types` 和 `analysis_methods` 关联。
+
+旧客户端可以省略这些选填字段。更新已发布作品时，作者草稿从当前 CMS 模板读取元数据，审核发布时只应用作者修改过的值和审核员显式指定的值。修改值时可用空字符串清除摘要，或用空数组清除多选或重复字段。历史版本保留当时的内容和关联标识。
+
+前端可通过 `GET /api/business-topics`、`GET /api/metrics`、`GET /api/chart-types` 和 `GET /api/analysis-methods` 读取词表。查询账号需具有对应的 Strapi Content API 读取权限。公开模板搜索使用 `GET /api/templates` 的以下查询参数，可结合现有分页和排序。
+
+| 用途 | 查询参数 |
+| --- | --- |
+| 限定公开模板 | `filters[template_status][$eq]=public` |
+| 按主题编码筛选 | `filters[business_topics][code][$eq]=inventory-aging` |
+| 按主题别名匹配 | `filters[business_topics][aliases][tag][$eq]=庫存庫齡` |
+| 按指标编码筛选 | `filters[metrics][code][$eq]=inventory-turnover` |
+| 按共享行业编码筛选 | `filters[industries][code][$eq]=manufacturing` |
+| 按共享部门编码筛选 | `filters[departments][code][$eq]=supply-chain` |
+| 按业务问题匹配 | `filters[business_questions][question][$containsi]=aged stock` |
+| 按图表类型筛选 | `filters[chart_types][code][$eq]=heatmap` |
+| 按分析方法筛选 | `filters[analysis_methods][code][$eq]=abc-analysis` |
+| 按模板搜索词匹配 | `filters[search_keywords][tag][$containsi]=Stock ageing` |
+| 返回主题标签和指标 | `populate[business_topics][populate][0]=translations&populate[metrics]=true` |
+
+### 通过业务主题查找资源
+
+`GET /api/business-topics/search?q=庫存庫齡` 按主题名称、编码、定义和别名匹配，同时检索每种语言下的名称、定义和别名。响应的 `data` 包含 `topics`、`metrics` 和 `templates`，每项都有 `results` 和独立的 `pagination`。可传 `page` 和 `pageSize`，默认第 1 页，每组 20 项，最多 50 项。调用身份需具有这三类内容的列表读取权限。
+
+一个主题共用一个 `code` 和 `documentId`。在 Business Topic 的 `defaultLanguage` 填默认名称和定义所用的语言（如 `en-US`）。在 `translations` 为每种语言添加一组 `language`、`label`、`definition` 和 `aliases`。已有翻译可直接补充定义和别名。
+
+搜索支持可选的界面语言，例如 `?q=Inventory%20Aging&locale=zh-Hant-HK`。传入 `locale` 时，主题结果额外返回 `display`，包含显示名称、定义及两者实际采用的语言。优先匹配完整语言标签，其次匹配同语言同文字系统的翻译，再回退到默认内容。缺少翻译定义时，定义单独回退并通过 `definitionLanguage` 标明来源。`locale` 只决定主题显示，搜索仍会匹配所有语言。
+
+在 Strapi 后台，指标和模板分别通过自己的 `business_topics` 关联业务主题。搜索结果包含该主题下已审核的指标（`reviewStatus=reviewed`），以及已发布且 `template_status=public` 的模板。模板仍可通过 `metrics` 关联自己实际使用的指标。
+
+Business Topic 可以通过 `parent` 选择一个主主题。该字段为空时，当前主题就是主主题。保存时最多允许两层，已有子主题的主主题须先移走或解除其子主题关联，才能作为另一主题的子主题。
+
+主主题命中时，指标和模板结果包含主主题及其直属子主题下的资源，每条资源只返回一次。子主题命中时，返回关联到该子主题的资源。主题结果的 `parent` 提供父主题信息，`breadcrumbs` 提供从主主题到当前主题的路径并沿用请求的显示语言。前端可通过 `GET /api/business-topics?filters[parent][documentId][$eq]=<父主题 documentId>` 获取其直属子主题。
+
+Metric 仍可通过 `GET /api/metrics/:documentId` 读取。新增选填的 `slug`、唯一 `metricKey` 及简称；现有 `code` 可继续用于筛选。计算类型、数值类型、公式、单位和口径可独立维护。详情请求可通过 `populate` 读取 `businessQuestions`、`dimensions`、`requiredFields`、`sources` 及词表关系。新指标默认待审核。
+
+### 共享行业和部门
+
+在 Strapi Content Manager 的 **Industry** 和 **Department** 管理名称、编码、说明、别名和多语言标签。Template、Metric 和 Business Topic 都可以多选同一套条目。前端可以通过 `GET /api/industries` 和 `GET /api/departments` 读取词表，详情可按 `documentId` 获取。查询账号需有相应的 Strapi 读取权限。
+
+原有 Template 的 `industry` 和 `scenario` 仍是原来的必填单选字段。旧投稿及现有按这两个字段筛选的调用继续工作。共享 `industries` 与 `departments` 是可选关联，按实际内容填写；它们可以和原有筛选参数同时使用。
+
 ## 验证
 
 使用项目支持的 Node 20/22：
