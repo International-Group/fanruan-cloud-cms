@@ -1,0 +1,137 @@
+{
+  "kind": "collectionType",
+  "collectionName": "metrics",
+  "info": {
+    "singularName": "metric",
+    "pluralName": "metrics",
+    "displayName": "Metric"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "code": {
+      "type": "uid",
+      "targetField": "name",
+      "required": true
+    },
+    "slug": {
+      "type": "uid",
+      "targetField": "name"
+    },
+    "metricKey": {
+      "type": "string",
+      "unique": true,
+      "maxLength": 160
+    },
+    "abbreviation": {
+      "type": "string"
+    },
+    "definition": {
+      "type": "text"
+    },
+    "description": {
+      "type": "richtext"
+    },
+    "business_topics": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::business-topic.business-topic",
+      "inversedBy": "metrics"
+    },
+    "industries": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::industry.industry"
+    },
+    "departments": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::department.department"
+    },
+    "templates": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::template.template",
+      "mappedBy": "metrics",
+      "private": true
+    },
+    "formula": {
+      "type": "text"
+    },
+    "calculationType": {
+      "type": "enumeration",
+      "enum": ["count", "sum", "average", "ratio", "growth", "derived", "cumulative", "snapshot"]
+    },
+    "dataType": {
+      "type": "enumeration",
+      "enum": ["integer", "decimal", "percentage", "currency", "duration"]
+    },
+    "calculationExample": {
+      "type": "text"
+    },
+    "calculationRules": {
+      "type": "text"
+    },
+    "requiredFields": {
+      "type": "component",
+      "component": "gallery.metric-input",
+      "repeatable": true
+    },
+    "displayMultiplier": {
+      "type": "decimal"
+    },
+    "unit": {
+      "type": "string"
+    },
+    "businessQuestions": {
+      "type": "component",
+      "component": "gallery.metric-question",
+      "repeatable": true
+    },
+    "dimensions": {
+      "type": "component",
+      "component": "shared.tag",
+      "repeatable": true
+    },
+    "interpretation": {
+      "type": "text"
+    },
+    "direction": {
+      "type": "enumeration",
+      "enum": ["higher_is_better", "lower_is_better", "context_dependent"]
+    },
+    "relatedMetrics": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::metric.metric"
+    },
+    "sources": {
+      "type": "component",
+      "component": "gallery.metric-source",
+      "repeatable": true
+    },
+    "reviewStatus": {
+      "type": "enumeration",
+      "enum": ["pending_review", "reviewed", "rejected"],
+      "default": "pending_review"
+    },
+    "version": {
+      "type": "string"
+    },
+    "aliases": {
+      "type": "component",
+      "component": "shared.tag",
+      "repeatable": true
+    },
+    "translations": {
+      "type": "component",
+      "component": "shared.localized-label",
+      "repeatable": true
+    }
+  }
+}

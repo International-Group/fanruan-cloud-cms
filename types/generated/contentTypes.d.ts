@@ -430,6 +430,39 @@ export interface AdminUser extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiAnalysisMethodAnalysisMethod
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'analysis_methods';
+  info: {
+    displayName: 'Analysis Method';
+    pluralName: 'analysis-methods';
+    singularName: 'analysis-method';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    aliases: Schema.Attribute.Component<'shared.tag', true>;
+    code: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::analysis-method.analysis-method'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    translations: Schema.Attribute.Component<'shared.localized-label', true>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiAuthorAuthor extends Struct.CollectionTypeSchema {
   collectionName: 'authors';
   info: {
@@ -659,6 +692,62 @@ export interface ApiBlogTopicBlogTopic extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiBusinessTopicBusinessTopic
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'business_topics';
+  info: {
+    displayName: 'Business Topic';
+    pluralName: 'business-topics';
+    singularName: 'business-topic';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    aliases: Schema.Attribute.Component<'shared.tag', true>;
+    code: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    defaultLanguage: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 35;
+      }>;
+    definition: Schema.Attribute.Text;
+    departments: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::department.department'
+    >;
+    industries: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::industry.industry'
+    >;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::business-topic.business-topic'
+    > &
+      Schema.Attribute.Private;
+    metrics: Schema.Attribute.Relation<'manyToMany', 'api::metric.metric'> &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    parent: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::business-topic.business-topic'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    templates: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::template.template'
+    > &
+      Schema.Attribute.Private;
+    translations: Schema.Attribute.Component<'shared.localized-label', true>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiCategoryCategory extends Struct.CollectionTypeSchema {
   collectionName: 'categories';
   info: {
@@ -714,6 +803,186 @@ export interface ApiCategoryCategory extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiChartTypeChartType extends Struct.CollectionTypeSchema {
+  collectionName: 'chart_types';
+  info: {
+    displayName: 'Chart Type';
+    pluralName: 'chart-types';
+    singularName: 'chart-type';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    aliases: Schema.Attribute.Component<'shared.tag', true>;
+    code: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::chart-type.chart-type'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    translations: Schema.Attribute.Component<'shared.localized-label', true>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCustomerInterviewIndustryCustomerInterviewIndustry
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'customer_interview_industries';
+  info: {
+    displayName: '\u5BA2\u6237\u91C7\u8BBF\u884C\u4E1A';
+    pluralName: 'customer-interview-industries';
+    singularName: 'customer-interview-industry';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  pluginOptions: {
+    i18n: {
+      localized: true;
+    };
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    locale: Schema.Attribute.String;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::customer-interview-industry.customer-interview-industry'
+    >;
+    name: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    publishedAt: Schema.Attribute.DateTime;
+    slug: Schema.Attribute.UID<'name'> &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
+export interface ApiCustomerInterviewCustomerInterview
+  extends Struct.CollectionTypeSchema {
+  collectionName: 'customer_interviews';
+  info: {
+    displayName: '\u5BA2\u6237\u91C7\u8BBF';
+    pluralName: 'customer-interviews';
+    singularName: 'customer-interview';
+  };
+  options: {
+    draftAndPublish: true;
+  };
+  pluginOptions: {
+    i18n: {
+      localized: true;
+    };
+  };
+  attributes: {
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    customerName: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    industry: Schema.Attribute.Relation<
+      'manyToOne',
+      'api::customer-interview-industry.customer-interview-industry'
+    >;
+    locale: Schema.Attribute.String;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::customer-interview.customer-interview'
+    >;
+    publishedAt: Schema.Attribute.DateTime;
+    slug: Schema.Attribute.UID<'customerName'> &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }> &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 100;
+      }>;
+    summary: Schema.Attribute.Text &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    video: Schema.Attribute.Media<'videos'> &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetPluginOptions<{
+        i18n: {
+          localized: true;
+        };
+      }>;
+  };
+}
+
+export interface ApiDepartmentDepartment extends Struct.CollectionTypeSchema {
+  collectionName: 'departments';
+  info: {
+    displayName: 'Department';
+    pluralName: 'departments';
+    singularName: 'department';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    aliases: Schema.Attribute.Component<'shared.tag', true>;
+    code: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::department.department'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    translations: Schema.Attribute.Component<'shared.localized-label', true>;
     updatedAt: Schema.Attribute.DateTime;
     updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
@@ -1517,6 +1786,38 @@ export interface ApiGalleryWorkGalleryWork extends Struct.CollectionTypeSchema {
   };
 }
 
+export interface ApiIndustryIndustry extends Struct.CollectionTypeSchema {
+  collectionName: 'industries';
+  info: {
+    displayName: 'Industry';
+    pluralName: 'industries';
+    singularName: 'industry';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    aliases: Schema.Attribute.Component<'shared.tag', true>;
+    code: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    description: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::industry.industry'
+    > &
+      Schema.Attribute.Private;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    translations: Schema.Attribute.Component<'shared.localized-label', true>;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+  };
+}
+
 export interface ApiInsightInsight extends Struct.CollectionTypeSchema {
   collectionName: 'insights';
   info: {
@@ -1665,6 +1966,103 @@ export interface ApiLandingLanding extends Struct.CollectionTypeSchema {
           localized: true;
         };
       }>;
+  };
+}
+
+export interface ApiMetricMetric extends Struct.CollectionTypeSchema {
+  collectionName: 'metrics';
+  info: {
+    displayName: 'Metric';
+    pluralName: 'metrics';
+    singularName: 'metric';
+  };
+  options: {
+    draftAndPublish: false;
+  };
+  attributes: {
+    abbreviation: Schema.Attribute.String;
+    aliases: Schema.Attribute.Component<'shared.tag', true>;
+    business_topics: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::business-topic.business-topic'
+    >;
+    businessQuestions: Schema.Attribute.Component<
+      'gallery.metric-question',
+      true
+    >;
+    calculationExample: Schema.Attribute.Text;
+    calculationRules: Schema.Attribute.Text;
+    calculationType: Schema.Attribute.Enumeration<
+      [
+        'count',
+        'sum',
+        'average',
+        'ratio',
+        'growth',
+        'derived',
+        'cumulative',
+        'snapshot',
+      ]
+    >;
+    code: Schema.Attribute.UID<'name'> & Schema.Attribute.Required;
+    createdAt: Schema.Attribute.DateTime;
+    createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    dataType: Schema.Attribute.Enumeration<
+      ['integer', 'decimal', 'percentage', 'currency', 'duration']
+    >;
+    definition: Schema.Attribute.Text;
+    departments: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::department.department'
+    >;
+    description: Schema.Attribute.RichText;
+    dimensions: Schema.Attribute.Component<'shared.tag', true>;
+    direction: Schema.Attribute.Enumeration<
+      ['higher_is_better', 'lower_is_better', 'context_dependent']
+    >;
+    displayMultiplier: Schema.Attribute.Decimal;
+    formula: Schema.Attribute.Text;
+    industries: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::industry.industry'
+    >;
+    interpretation: Schema.Attribute.Text;
+    locale: Schema.Attribute.String & Schema.Attribute.Private;
+    localizations: Schema.Attribute.Relation<
+      'oneToMany',
+      'api::metric.metric'
+    > &
+      Schema.Attribute.Private;
+    metricKey: Schema.Attribute.String &
+      Schema.Attribute.Unique &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 160;
+      }>;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    publishedAt: Schema.Attribute.DateTime;
+    relatedMetrics: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::metric.metric'
+    >;
+    requiredFields: Schema.Attribute.Component<'gallery.metric-input', true>;
+    reviewStatus: Schema.Attribute.Enumeration<
+      ['pending_review', 'reviewed', 'rejected']
+    > &
+      Schema.Attribute.DefaultTo<'pending_review'>;
+    slug: Schema.Attribute.UID<'name'>;
+    sources: Schema.Attribute.Component<'gallery.metric-source', true>;
+    templates: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::template.template'
+    > &
+      Schema.Attribute.Private;
+    translations: Schema.Attribute.Component<'shared.localized-label', true>;
+    unit: Schema.Attribute.String;
+    updatedAt: Schema.Attribute.DateTime;
+    updatedBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
+      Schema.Attribute.Private;
+    version: Schema.Attribute.String;
   };
 }
 
@@ -1886,13 +2284,33 @@ export interface ApiTemplateTemplate extends Struct.CollectionTypeSchema {
     draftAndPublish: true;
   };
   attributes: {
+    analysis_methods: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::analysis-method.analysis-method'
+    >;
     author: Schema.Attribute.String &
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<'FanRuan'>;
+    business_questions: Schema.Attribute.Component<
+      'gallery.business-question',
+      true
+    >;
+    business_topics: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::business-topic.business-topic'
+    >;
+    chart_types: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::chart-type.chart-type'
+    >;
     createdAt: Schema.Attribute.DateTime;
     createdBy: Schema.Attribute.Relation<'oneToOne', 'admin::user'> &
       Schema.Attribute.Private;
     creator_handle: Schema.Attribute.String;
+    departments: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::department.department'
+    >;
     description: Schema.Attribute.RichText;
     download_link: Schema.Attribute.String &
       Schema.Attribute.Required &
@@ -1904,6 +2322,10 @@ export interface ApiTemplateTemplate extends Struct.CollectionTypeSchema {
       Schema.Attribute.Required &
       Schema.Attribute.DefaultTo<true>;
     gallery_work_key: Schema.Attribute.String & Schema.Attribute.Private;
+    industries: Schema.Attribute.Relation<
+      'manyToMany',
+      'api::industry.industry'
+    >;
     industry: Schema.Attribute.Enumeration<
       [
         'General Business',
@@ -1933,6 +2355,7 @@ export interface ApiTemplateTemplate extends Struct.CollectionTypeSchema {
       'api::template.template'
     > &
       Schema.Attribute.Private;
+    metrics: Schema.Attribute.Relation<'manyToMany', 'api::metric.metric'>;
     name: Schema.Attribute.String & Schema.Attribute.Required;
     price: Schema.Attribute.Integer;
     product: Schema.Attribute.Enumeration<
@@ -1953,6 +2376,7 @@ export interface ApiTemplateTemplate extends Struct.CollectionTypeSchema {
       ]
     > &
       Schema.Attribute.Required;
+    search_keywords: Schema.Attribute.Component<'shared.tag', true>;
     seo: Schema.Attribute.Component<'shared.seo', false> &
       Schema.Attribute.Required;
     slug: Schema.Attribute.UID<'name'>;
@@ -1960,6 +2384,10 @@ export interface ApiTemplateTemplate extends Struct.CollectionTypeSchema {
       ['Translation', 'Competition', 'Recreate', 'Demo-repo']
     > &
       Schema.Attribute.DefaultTo<'Translation'>;
+    summary: Schema.Attribute.String &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 240;
+      }>;
     supported_version: Schema.Attribute.String & Schema.Attribute.Required;
     tags: Schema.Attribute.Component<'shared.tag', true>;
     template_link: Schema.Attribute.Text & Schema.Attribute.Required;
@@ -2601,11 +3029,17 @@ declare module '@strapi/strapi' {
       'admin::transfer-token': AdminTransferToken;
       'admin::transfer-token-permission': AdminTransferTokenPermission;
       'admin::user': AdminUser;
+      'api::analysis-method.analysis-method': ApiAnalysisMethodAnalysisMethod;
       'api::author.author': ApiAuthorAuthor;
       'api::blog-article.blog-article': ApiBlogArticleBlogArticle;
       'api::blog-industry.blog-industry': ApiBlogIndustryBlogIndustry;
       'api::blog-topic.blog-topic': ApiBlogTopicBlogTopic;
+      'api::business-topic.business-topic': ApiBusinessTopicBusinessTopic;
       'api::category.category': ApiCategoryCategory;
+      'api::chart-type.chart-type': ApiChartTypeChartType;
+      'api::customer-interview-industry.customer-interview-industry': ApiCustomerInterviewIndustryCustomerInterviewIndustry;
+      'api::customer-interview.customer-interview': ApiCustomerInterviewCustomerInterview;
+      'api::department.department': ApiDepartmentDepartment;
       'api::dictionary.dictionary': ApiDictionaryDictionary;
       'api::doc-page.doc-page': ApiDocPageDocPage;
       'api::doc.doc': ApiDocDoc;
@@ -2622,8 +3056,10 @@ declare module '@strapi/strapi' {
       'api::gallery-submission-version.gallery-submission-version': ApiGallerySubmissionVersionGallerySubmissionVersion;
       'api::gallery-submission.gallery-submission': ApiGallerySubmissionGallerySubmission;
       'api::gallery-work.gallery-work': ApiGalleryWorkGalleryWork;
+      'api::industry.industry': ApiIndustryIndustry;
       'api::insight.insight': ApiInsightInsight;
       'api::landing.landing': ApiLandingLanding;
+      'api::metric.metric': ApiMetricMetric;
       'api::resource.resource': ApiResourceResource;
       'api::solution-page.solution-page': ApiSolutionPageSolutionPage;
       'api::template-slug.template-slug': ApiTemplateSlugTemplateSlug;

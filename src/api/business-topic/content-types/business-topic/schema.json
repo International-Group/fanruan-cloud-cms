@@ -1,0 +1,69 @@
+{
+  "kind": "collectionType",
+  "collectionName": "business_topics",
+  "info": {
+    "singularName": "business-topic",
+    "pluralName": "business-topics",
+    "displayName": "Business Topic"
+  },
+  "options": {
+    "draftAndPublish": false
+  },
+  "attributes": {
+    "name": {
+      "type": "string",
+      "required": true
+    },
+    "defaultLanguage": {
+      "type": "string",
+      "maxLength": 35
+    },
+    "code": {
+      "type": "uid",
+      "targetField": "name",
+      "required": true
+    },
+    "definition": {
+      "type": "text"
+    },
+    "parent": {
+      "type": "relation",
+      "relation": "manyToOne",
+      "target": "api::business-topic.business-topic"
+    },
+    "industries": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::industry.industry"
+    },
+    "departments": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::department.department"
+    },
+    "templates": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::template.template",
+      "mappedBy": "business_topics",
+      "private": true
+    },
+    "metrics": {
+      "type": "relation",
+      "relation": "manyToMany",
+      "target": "api::metric.metric",
+      "mappedBy": "business_topics",
+      "private": true
+    },
+    "aliases": {
+      "type": "component",
+      "component": "shared.tag",
+      "repeatable": true
+    },
+    "translations": {
+      "type": "component",
+      "component": "shared.localized-label",
+      "repeatable": true
+    }
+  }
+}

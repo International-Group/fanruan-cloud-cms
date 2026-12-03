@@ -1,5 +1,53 @@
 import type { Schema, Struct } from '@strapi/strapi';
 
+export interface GalleryBusinessQuestion extends Struct.ComponentSchema {
+  collectionName: 'components_gallery_business_questions';
+  info: {
+    displayName: 'Business question';
+  };
+  attributes: {
+    question: Schema.Attribute.Text &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 500;
+      }>;
+  };
+}
+
+export interface GalleryMetricInput extends Struct.ComponentSchema {
+  collectionName: 'components_gallery_metric_inputs';
+  info: {
+    displayName: 'Metric input';
+  };
+  attributes: {
+    description: Schema.Attribute.Text;
+    name: Schema.Attribute.String & Schema.Attribute.Required;
+    type: Schema.Attribute.Enumeration<['number', 'string', 'date', 'boolean']>;
+  };
+}
+
+export interface GalleryMetricQuestion extends Struct.ComponentSchema {
+  collectionName: 'components_gallery_metric_questions';
+  info: {
+    displayName: 'Metric question';
+  };
+  attributes: {
+    question: Schema.Attribute.Text & Schema.Attribute.Required;
+  };
+}
+
+export interface GalleryMetricSource extends Struct.ComponentSchema {
+  collectionName: 'components_gallery_metric_sources';
+  info: {
+    displayName: 'Metric source';
+  };
+  attributes: {
+    notes: Schema.Attribute.Text;
+    title: Schema.Attribute.String & Schema.Attribute.Required;
+    url: Schema.Attribute.String;
+  };
+}
+
 export interface SharedBanner extends Struct.ComponentSchema {
   collectionName: 'components_shared_banners';
   info: {
@@ -63,6 +111,23 @@ export interface SharedList extends Struct.ComponentSchema {
   };
 }
 
+export interface SharedLocalizedLabel extends Struct.ComponentSchema {
+  collectionName: 'components_shared_localized_labels';
+  info: {
+    displayName: 'Localized label';
+  };
+  attributes: {
+    aliases: Schema.Attribute.Component<'shared.tag', true>;
+    definition: Schema.Attribute.Text;
+    label: Schema.Attribute.String & Schema.Attribute.Required;
+    language: Schema.Attribute.String &
+      Schema.Attribute.Required &
+      Schema.Attribute.SetMinMaxLength<{
+        maxLength: 35;
+      }>;
+  };
+}
+
 export interface SharedSeo extends Struct.ComponentSchema {
   collectionName: 'components_shared_seos';
   info: {
@@ -104,10 +169,15 @@ export interface SharedTag extends Struct.ComponentSchema {
 declare module '@strapi/strapi' {
   export module Public {
     export interface ComponentSchemas {
+      'gallery.business-question': GalleryBusinessQuestion;
+      'gallery.metric-input': GalleryMetricInput;
+      'gallery.metric-question': GalleryMetricQuestion;
+      'gallery.metric-source': GalleryMetricSource;
       'shared.banner': SharedBanner;
       'shared.cta': SharedCta;
       'shared.glossary': SharedGlossary;
       'shared.list': SharedList;
+      'shared.localized-label': SharedLocalizedLabel;
       'shared.seo': SharedSeo;
       'shared.social': SharedSocial;
       'shared.tag': SharedTag;

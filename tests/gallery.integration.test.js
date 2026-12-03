@@ -97,6 +97,84 @@ for (const storageProvider of ['local', 's3']) test(`Gallery HTTP lifecycle, aut
   assert.equal((await call('/gallery/me', { user: 'reviewer' })).canReview, false, 'environment allowlist must not override a revoked permission');
   await app.documents(creatorType).update({ documentId: staff.documentId, data: { canReview: true } });
   await call('/admin/gallery/submissions', { user: 'reviewer' });
+  const industry = await app.documents('api::industry.industry').create({ data: {
+    name: 'Manufacturing', code: 'manufacturing',
+    translations: [{ language: 'zh-tw', label: '製造業' }],
+  } });
+  const department = await app.documents('api::department.department').create({
+    data: { name: 'Supply Chain', code: 'supply-chain' },
+  });
+  const classification = { industries: [industry.documentId], departments: [department.documentId] };
+  const chart = await app.documents('api::chart-type.chart-type').create({ data: { name: 'Heatmap', code: 'heatmap' } });
+  const method = await app.documents('api::analysis-method.analysis-method').create({ data: { name: 'ABC Analysis', code: 'abc-analysis' } });
+  const businessQuestion = 'Which warehouse has the most aged stock?';
+  const topics = app.documents('api::business-topic.business-topic');
+  const parentTopic = await topics.create({ data: {
+    name: 'Inventory Management', code: 'inventory-management',
+    translations: [{ language: 'zh-tw', label: '庫存管理' }],
+  } });
+  const topic = await topics.create({ data: {
+    name: 'Inventory Aging', code: 'inventory-aging', aliases: [{ tag: '庫存庫齡' }],
+    parent: parentTopic.documentId,
+    defaultLanguage: 'en-us', definition: 'Track how long stock has been held.',
+    translations: [
+      { language: 'zh-tw', label: '庫存帳齡分析', definition: '依入庫日期分組觀察存貨', aliases: [{ tag: '存貨帳齡' }] },
+      { language: 'zh-cn', label: '库存账龄分析' },
+      { language: 'ko', label: '재고 연령 분석', aliases: [{ tag: '재고 노후화' }] },
+    ],
+    ...classification,
+  } });
+  const replacementTopic = await topics.create({ data: {
+    name: 'Inventory Planning', code: 'inventory-planning', parent: { connect: [parentTopic.documentId] },
+  } });
+  await assert.rejects(topics.create({
+    data: { name: 'A third level', code: 'third-level', parent: topic.documentId },
+  }), /one level of children/);
+  assert.equal(await topics.count({ filters: { code: 'third-level' } }), 0);
+  await assert.rejects(topics.update({
+    documentId: topic.documentId, data: { parent: topic.documentId },
+  }), /own parent/);
+  await assert.rejects(topics.update({
+    documentId: parentTopic.documentId, data: { parent: { set: [topic.documentId] } },
+  }), /one level of children/);
+  const anotherRoot = await topics.create({ data: { name: 'Warehousing', code: 'warehousing' } });
+  await assert.rejects(topics.update({
+    documentId: parentTopic.documentId, data: { parent: anotherRoot.documentId },
+  }), /one level of children/);
+  assert.equal((await topics.findOne({ documentId: parentTopic.documentId, populate: ['parent'] })).parent, null);
+  assert.equal((await topics.findOne({ documentId: topic.documentId, populate: ['parent'] })).parent.documentId, parentTopic.documentId);
+  const reparented = await topics.update({
+    documentId: replacementTopic.documentId, data: { parent: { set: [anotherRoot.documentId] } }, populate: ['parent'],
+  });
+  assert.equal(reparented.parent.documentId, anotherRoot.documentId);
+  const detached = await topics.update({
+    documentId: replacementTopic.documentId, data: { parent: { set: [] } }, populate: ['parent'],
+  });
+  assert.equal(detached.parent, null);
+  await topics.update({ documentId: replacementTopic.documentId, data: { parent: parentTopic.documentId } });
+  const metricDocuments = app.documents('api::metric.metric');
+  const metric = await metricDocuments.create({ data: { name: 'Inventory Turnover', code: 'inventory-turnover' } });
+  const topicMetric = await metricDocuments.create({ data: {
+    name: 'Aged Inventory Share', code: 'aged-inventory-share', metricKey: 'inventory.aged_share',
+    calculationType: 'ratio', dataType: 'percentage', formula: 'aged_stock / total_stock',
+    unit: '%', reviewStatus: 'reviewed', business_topics: [topic.documentId, parentTopic.documentId],
+    ...classification,
+    businessQuestions: [{ question: 'What share of stock is past its target age?' }],
+    dimensions: [{ tag: 'Warehouse' }],
+    requiredFields: [{ name: 'aged_stock', type: 'number' }],
+    sources: [{ title: 'Inventory operations handbook' }],
+  } });
+  const siblingMetric = await metricDocuments.create({ data: {
+    name: 'Demand Forecast Error', code: 'demand-forecast-error', reviewStatus: 'reviewed',
+    business_topics: [replacementTopic.documentId],
+  } });
+  const parentMetric = await metricDocuments.create({ data: {
+    name: 'Inventory Value', code: 'inventory-value', reviewStatus: 'reviewed',
+    business_topics: [parentTopic.documentId],
+  } });
+  await metricDocuments.create({ data: {
+    name: 'Unreviewed inventory metric', code: 'unreviewed-inventory-metric', business_topics: [topic.documentId],
+  } });
   let s = await call('/gallery/submissions', { method: 'POST', body: draft, key: 'create-1', status: 201 });
   const versionType = 'api::gallery-submission-version.gallery-submission-version';
   const versionRows = app.db.query(versionType);
@@ -212,7 +290,22 @@ for (const storageProvider of ['local', 's3']) test(`Gallery HTTP lifecycle, aut
   await call(`/gallery/submissions/${s.id}`, { method: 'PATCH', body: { ...draft, revision: pending.revision }, status: 409 });
   await call(`/admin/gallery/submissions/${s.id}/review`, { user: 'reviewer', method: 'POST', body: { revision: pending.revision, action: 'changes_requested', reason: '' }, key: 'no-reason', status: 422 });
   s = await call(`/admin/gallery/submissions/${s.id}/review`, { user: 'reviewer', method: 'POST', body: { revision: pending.revision, action: 'changes_requested', reason: 'Improve description' }, key: 'changes' });
-  s = await call(`/gallery/submissions/${s.id}`, { method: 'PATCH', body: { ...draft, revision: s.revision, description: '改进后的简介\n第二行 {不要执行}' } });
+  await call(`/gallery/submissions/${s.id}`, { method: 'PATCH', body: { revision: s.revision, businessTopics: [metric.documentId] }, status: 422 });
+  await call(`/gallery/submissions/${s.id}`, { method: 'PATCH', body: { revision: s.revision, industries: [department.documentId] }, status: 422 });
+  await call(`/gallery/submissions/${s.id}`, { method: 'PATCH', body: { revision: s.revision, summary: 'a'.repeat(241) }, status: 422 });
+  await call(`/gallery/submissions/${s.id}`, { method: 'PATCH', body: { revision: s.revision, chartTypes: [method.documentId] }, status: 422 });
+  await call(`/gallery/submissions/${s.id}`, { method: 'PATCH', body: { revision: s.revision, businessQuestions: ['a'.repeat(501)] }, status: 422 });
+  s = await call(`/gallery/submissions/${s.id}`, { method: 'PATCH', body: {
+    ...draft, revision: s.revision, description: '改进后的简介\n第二行 {不要执行}',
+    summary: '  Compare inventory across warehouses.  ',
+    businessTopics: [topic.documentId, topic.documentId], metrics: [metric.documentId],
+    businessQuestions: [businessQuestion], searchKeywords: [' Stock ageing ', 'Stock ageing', '庫存積壓'],
+    chartTypes: [chart.documentId], analysisMethods: [method.documentId],
+    ...classification,
+  } });
+  assert.equal(s.summary, 'Compare inventory across warehouses.');
+  assert.deepEqual(s.businessTopics, [topic.documentId]);
+  assert.deepEqual(s.searchKeywords, ['Stock ageing', '庫存積壓']);
   pending = await call(`/gallery/submissions/${s.id}/submit`, { method: 'POST', body: { revision: s.revision }, key: 'submit-2' });
   for (const renderUrl of ['', 'javascript:alert(1)', `${origin}/api/gallery/works/fake/preview`, 'https://cms.example/gallery/works/fake/preview', 'https://files.example/cover.png']) {
     await call(`/admin/gallery/submissions/${s.id}/review`, { user: 'reviewer', method: 'POST', body: { revision: pending.revision, action: 'approved', reason: '', renderUrl }, key: 'invalid-render-link', status: 422 });
@@ -259,7 +352,100 @@ for (const storageProvider of ['local', 's3']) test(`Gallery HTTP lifecycle, aut
   assert.equal(portfolio.works.length, 1); assert.ok(portfolio.works[0].documentId);
   for (const field of ['goals', 'country', 'contactUrl', 'revision', 'owner']) assert.equal(field in portfolio.profile, false, field);
   const originalDocument = portfolio.works[0].documentId;
-  const publishedDocument = await app.documents('api::template.template').findOne({ documentId: originalDocument, status: 'published' });
+  const { accessKey: cmsToken } = await app.service('admin::api-token').create({ name: 'Gallery metadata test', type: 'read-only' });
+  const metadataQuery = new URLSearchParams({
+    'filters[template_status][$eq]': 'public',
+    'filters[business_topics][aliases][tag][$eq]': '庫存庫齡',
+    'filters[metrics][code][$eq]': 'inventory-turnover',
+    'filters[industry][$eq]': draft.industry,
+    'filters[scenario][$eq]': draft.scenario,
+    'filters[industries][code][$eq]': 'manufacturing',
+    'filters[departments][code][$eq]': 'supply-chain',
+    'filters[chart_types][code][$eq]': 'heatmap',
+    'filters[analysis_methods][code][$eq]': 'abc-analysis',
+    'filters[business_questions][question][$containsi]': 'aged stock',
+    'filters[search_keywords][tag][$containsi]': 'stock ageing',
+    'populate[business_topics][populate][0]': 'translations',
+    'populate[metrics]': 'true',
+    'populate[industries]': 'true',
+    'populate[departments]': 'true',
+    'populate[chart_types]': 'true',
+    'populate[analysis_methods]': 'true',
+    'populate[business_questions]': 'true',
+    'populate[search_keywords]': 'true',
+  });
+  const [publishedDocument] = await call(`/templates?${metadataQuery}`, { user: cmsToken });
+  assert.equal(publishedDocument.documentId, originalDocument);
+  assert.equal(publishedDocument.summary, s.summary);
+  assert.equal(publishedDocument.business_topics[0].documentId, topic.documentId);
+  assert.equal(publishedDocument.business_topics[0].translations[0].label, '庫存帳齡分析');
+  assert.equal(publishedDocument.metrics[0].documentId, metric.documentId);
+  assert.equal(publishedDocument.industry, draft.industry);
+  assert.equal(publishedDocument.scenario, draft.scenario);
+  assert.equal(publishedDocument.industries[0].documentId, industry.documentId);
+  assert.equal(publishedDocument.departments[0].documentId, department.documentId);
+  assert.equal(publishedDocument.chart_types[0].documentId, chart.documentId);
+  assert.equal(publishedDocument.analysis_methods[0].documentId, method.documentId);
+  assert.equal(publishedDocument.business_questions[0].question, businessQuestion);
+  assert.deepEqual(publishedDocument.search_keywords.map(item => item.tag), ['Stock ageing', '庫存積壓']);
+  assert.equal((await call(`/chart-types/${chart.documentId}`, { user: cmsToken })).code, 'heatmap');
+  assert.equal((await call(`/analysis-methods/${method.documentId}`, { user: cmsToken })).code, 'abc-analysis');
+  const topicDetail = await call(`/business-topics/${topic.documentId}?populate=*`, { user: cmsToken });
+  assert.equal(topicDetail.name, topic.name);
+  assert.equal(topicDetail.parent.documentId, parentTopic.documentId);
+  assert.equal(topicDetail.industries[0].documentId, industry.documentId);
+  assert.equal(topicDetail.departments[0].documentId, department.documentId);
+  assert.equal((await call(`/industries/${industry.documentId}?populate=translations`, { user: cmsToken })).translations[0].label, '製造業');
+  assert.equal((await call(`/departments/${department.documentId}`, { user: cmsToken })).code, 'supply-chain');
+  assert.equal((await call(`/metrics/${metric.documentId}`, { user: cmsToken })).name, metric.name);
+  const topicSearch = (query, options = {}) => call(`/business-topics/search?${new URLSearchParams({ q: query, ...options })}`, { user: cmsToken });
+  const childrenQuery = new URLSearchParams({ 'filters[parent][documentId][$eq]': parentTopic.documentId });
+  const children = await call(`/business-topics?${childrenQuery}`, { user: cmsToken });
+  assert.deepEqual(new Set(children.map(child => child.documentId)), new Set([topic.documentId, replacementTopic.documentId]));
+  const parentResults = await topicSearch('庫存管理');
+  assert.deepEqual(parentResults.topics.results.map(item => item.documentId), [parentTopic.documentId]);
+  assert.deepEqual(new Set(parentResults.metrics.results.map(item => item.documentId)),
+    new Set([topicMetric.documentId, siblingMetric.documentId, parentMetric.documentId]));
+  assert.equal(parentResults.metrics.pagination.total, 3);
+  assert.equal(parentResults.metrics.results.length, 3);
+  assert.deepEqual(parentResults.templates.results.map(item => item.documentId), [originalDocument]);
+  for (const query of ['Inventory Aging', '庫存庫齡', '庫存帳齡分析', 'inventory-aging', '存貨帳齡', '入庫日期分組', '재고 노후화']) {
+    const results = await topicSearch(query);
+    assert.deepEqual(results.topics.results.map(item => item.documentId), [topic.documentId]);
+    assert.deepEqual(results.metrics.results.map(item => item.documentId), [topicMetric.documentId]);
+    assert.deepEqual(results.templates.results.map(item => item.documentId), [originalDocument]);
+    assert.equal(results.metrics.results[0].formula, 'aged_stock / total_stock');
+    assert.equal(results.templates.results[0].slug, publishedDocument.slug);
+  }
+  const localizedTopic = (await topicSearch('Inventory Aging', { locale: 'zh-Hant-HK' })).topics.results[0];
+  assert.equal(localizedTopic.documentId, topic.documentId);
+  assert.equal(localizedTopic.name, topic.name);
+  assert.equal(localizedTopic.translations[0].aliases[0].tag, '存貨帳齡');
+  assert.deepEqual(localizedTopic.breadcrumbs, [
+    { documentId: parentTopic.documentId, code: parentTopic.code, name: '庫存管理' },
+    { documentId: topic.documentId, code: topic.code, name: '庫存帳齡分析' },
+  ]);
+  assert.deepEqual(localizedTopic.display, {
+    name: '庫存帳齡分析', language: 'zh-TW',
+    definition: '依入庫日期分組觀察存貨', definitionLanguage: 'zh-TW',
+  });
+  const simplified = (await topicSearch('存貨帳齡', { locale: 'zh-CN' })).topics.results[0].display;
+  assert.equal(simplified.name, '库存账龄分析');
+  assert.equal(simplified.definitionLanguage, 'en-US');
+  const fallback = (await topicSearch('Inventory Aging', { locale: 'ja-JP' })).topics.results[0].display;
+  assert.equal(fallback.name, 'Inventory Aging');
+  assert.equal(fallback.language, 'en-US');
+  await call('/business-topics/search?q=inventory&locale=%21', { user: cmsToken, status: 400 });
+  const noTopicMatch = await topicSearch('nonexistent-topic');
+  assert.equal(noTopicMatch.topics.pagination.total, 0);
+  assert.deepEqual(noTopicMatch.metrics.results, []);
+  assert.deepEqual(noTopicMatch.templates.results, []);
+  const metricDetail = await call(`/metrics/${topicMetric.documentId}?populate=*`, { user: cmsToken });
+  assert.equal(metricDetail.requiredFields[0].name, 'aged_stock');
+  assert.equal(metricDetail.businessQuestions[0].question, 'What share of stock is past its target age?');
+  assert.equal(metricDetail.sources[0].title, 'Inventory operations handbook');
+  assert.equal(metricDetail.industries[0].documentId, industry.documentId);
+  assert.equal(metricDetail.departments[0].documentId, department.documentId);
   assert.equal(publishedDocument.description, '改进后的简介\n第二行 {不要执行}');
   assert.equal(publishedDocument.source, 'Competition');
   assert.equal(publishedDocument.template_link, 'https://render.example.com/view/test-dashboard');
@@ -289,10 +475,19 @@ for (const storageProvider of ['local', 's3']) test(`Gallery HTTP lifecycle, aut
   assert.equal(approved.publicationStatus, 'published');
   assert.equal(approved.renderUrl, 'https://render.example.com/view/repaired-legacy');
   const revisionDraft = await call(`/gallery/works/${approved.workId}/revisions`, { method: 'POST' });
+  assert.equal(revisionDraft.summary, publishedDocument.summary);
+  assert.deepEqual(revisionDraft.businessTopics, [topic.documentId]);
+  assert.deepEqual(revisionDraft.industries, classification.industries);
+  assert.deepEqual(revisionDraft.departments, classification.departments);
+  assert.deepEqual(revisionDraft.businessQuestions, [businessQuestion]);
+  assert.deepEqual(revisionDraft.analysisMethods, [method.documentId]);
   assert.equal(revisionDraft.renderUrl, '');
   assert.equal((await call(`/gallery/works/${approved.workId}/revisions`, { method: 'POST' })).id, revisionDraft.id);
   assert.equal((await call('/gallery/creators/test-creator', { user: null })).works.length, 1);
   let delisted = await call(`/admin/gallery/works/${approved.workId}/unpublish`, { user: 'reviewer', method: 'POST', body: { revision: approved.revision, reason: 'Checking' } });
+  const afterDelisting = await topicSearch('庫存庫齡');
+  assert.deepEqual(afterDelisting.templates.results, []);
+  assert.deepEqual(afterDelisting.metrics.results.map(item => item.documentId), [topicMetric.documentId]);
   assert.equal(delisted.publicationStatus, 'delisted');
   assert.equal((await fetch(`${origin}${privatePath.pathname}`)).status, 404);
   assert.equal((await call('/gallery/creators/test-creator', { user: null })).works.length, 0);
@@ -307,9 +502,26 @@ for (const storageProvider of ['local', 's3']) test(`Gallery HTTP lifecycle, aut
   assert.equal(restored.renderUrl, 'https://render.example.com/view/corrected');
   assert.equal((await call('/gallery/creators/test-creator', { user: null })).works[0].documentId, originalDocument);
   // Publishing a new version replaces the same Template document rather than duplicating works.
-  let updated = await call(`/gallery/submissions/${revisionDraft.id}`, { method: 'PATCH', body: { ...draft, title: 'Version two', revision: revisionDraft.revision } });
+  await app.documents('api::template.template').update({ documentId: originalDocument, status: 'published', data: {
+    summary: 'Editorial summary', business_topics: { set: [replacementTopic.documentId] },
+    business_questions: [{ question: 'Which product lines have excess stock?' }],
+  } });
+  let updated = await call(`/gallery/submissions/${revisionDraft.id}`, { method: 'PATCH', body: {
+    ...draft, title: 'Version two', revision: revisionDraft.revision,
+    summary: revisionDraft.summary, businessTopics: revisionDraft.businessTopics,
+    businessQuestions: revisionDraft.businessQuestions,
+  } });
   updated = await call(`/gallery/submissions/${updated.id}/submit`, { method: 'POST', body: { revision: updated.revision }, key: 'submit-version-two' });
-  await call(`/admin/gallery/submissions/${updated.id}/review`, { user: 'reviewer', method: 'POST', body: { revision: updated.revision, action: 'approved', reason: '', renderUrl: 'https://render.example.com/view/test-dashboard' }, key: 'approve-version-two' });
+  updated = await call(`/admin/gallery/submissions/${updated.id}/review`, { user: 'reviewer', method: 'POST', body: {
+    revision: updated.revision, action: 'approved', reason: '', renderUrl: 'https://render.example.com/view/test-dashboard', metrics: [],
+    searchKeywords: [],
+  }, key: 'approve-version-two' });
+  assert.equal(updated.summary, 'Editorial summary');
+  assert.deepEqual(updated.businessTopics, [replacementTopic.documentId]);
+  assert.deepEqual(updated.metrics, []);
+  assert.deepEqual(updated.businessQuestions, ['Which product lines have excess stock?']);
+  assert.deepEqual(updated.searchKeywords, []);
+  assert.deepEqual(updated.chartTypes, [chart.documentId]);
   const newest = await call('/gallery/creators/test-creator', { user: null });
   const oldApproved = await call(`/admin/gallery/submissions/${approved.id}`, { user: 'reviewer' });
   assert.equal(oldApproved.isCurrentVersion, false);
@@ -320,6 +532,10 @@ for (const storageProvider of ['local', 's3']) test(`Gallery HTTP lifecycle, aut
   const approvedSnapshot = combinedHistory.items.find(v => v.action === 'review_approved' && v.submissionId === approved.id);
   const approvedHistoryDetail = await call(`/admin/gallery/submissions/${updated.id}/versions/${encodeURIComponent(approvedSnapshot.id)}`, { user: 'reviewer' });
   assert.equal(approvedHistoryDetail.snapshot.renderUrl, 'https://render.example.com/view/test-dashboard');
+  assert.equal(approvedHistoryDetail.snapshot.summary, publishedDocument.summary);
+  assert.deepEqual(approvedHistoryDetail.snapshot.metrics, [metric.documentId]);
+  assert.deepEqual(approvedHistoryDetail.snapshot.businessQuestions, [businessQuestion]);
+  assert.deepEqual(approvedHistoryDetail.snapshot.searchKeywords, ['Stock ageing', '庫存積壓']);
   const currentTitle = (await call(`/gallery/submissions/${updated.id}`)).title;
   assert.equal(currentTitle, 'Version two', 'reading an old snapshot must not restore it or alter publication');
   // Existing drafts gain one baseline without overwriting snapshots or fabricating earlier versions.

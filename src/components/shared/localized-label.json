@@ -1,0 +1,25 @@
+{
+  "collectionName": "components_shared_localized_labels",
+  "info": {
+    "displayName": "Localized label"
+  },
+  "attributes": {
+    "language": {
+      "type": "string",
+      "required": true,
+      "maxLength": 35
+    },
+    "label": {
+      "type": "string",
+      "required": true
+    },
+    "definition": {
+      "type": "text"
+    },
+    "aliases": {
+      "type": "component",
+      "component": "shared.tag",
+      "repeatable": true
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "collectionName": "components_gallery_business_questions",
+  "info": {
+    "displayName": "Business question"
+  },
+  "attributes": {
+    "question": {
+      "type": "text",
+      "required": true,
+      "maxLength": 500
+    }
+  }
+}
