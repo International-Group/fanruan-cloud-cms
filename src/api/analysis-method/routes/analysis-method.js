@@ -1,5 +1,5 @@
 'use strict';
 
-const { createCoreRouter } = require('@strapi/strapi').factories;
+const createTokenWriteRouter = require('../../../utils/create-token-write-router');
 
-module.exports = createCoreRouter('api::analysis-method.analysis-method', { only: ['find', 'findOne'] });
+module.exports = createTokenWriteRouter('api::analysis-method.analysis-method');
