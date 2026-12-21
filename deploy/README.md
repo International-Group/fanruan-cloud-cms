@@ -63,3 +63,7 @@ python3 -m unittest discover -s deploy/tests
 Gallery 生产环境支持独立私有 S3 桶。设置 GALLERY_STORAGE_PROVIDER=s3、GALLERY_S3_BUCKET，region 复用 AWS_REGION；凭据复用现有 AWS_ACCESS_KEY_ID / AWS_ACCESS_SECRET 或 IAM role。桶必须开启四项 Block Public Access，IAM 需 GetBucketPublicAccessBlock 及指定对象前缀的 GetObject/PutObject/DeleteObject。不要套用公开媒体的 public-read 或 CDN 全路径规则。GALLERY_ASSET_SECRET 仍需稳定配置。
 
 旧 local 资产迁移完成前，仍需挂载旧 GALLERY_STORAGE_DIR；全部 S3 后无需附件持久化磁盘。镜像已包含 scripts/migrate-gallery-assets-to-s3.js，可用单独运维容器先执行 --dry-run，再备份并用 --apply --bucket 指定桶；脚本不启动服务或发邮件，验证远端字节后才更新 asset 记录，不删除本地原文件。详见 docs/gallery-api.md。
+
+## Gallery 搜索索引
+
+在 CMS 运行时 `app.env` 设置 `GALLERY_MEILI_HOST`、`GALLERY_MEILI_INDEX=gallery_templates` 和 `GALLERY_MEILI_WRITE_KEY`。写入密钥只授权该索引的 `indexes.create`、`settings.get`、`settings.update`、`documents.get`、`documents.add`、`documents.delete` 和 `tasks.get`。启动后会补齐公开模板，后台根据 Strapi 的变更事件处理增量更新，每 30 分钟对账一次并修正差异。部署 Community 的只读配置前，核对索引条数与 Strapi 公开模板数。

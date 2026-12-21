@@ -14,6 +14,7 @@ module.exports = {
    * This gives you an opportunity to extend code.
    */
   register({ strapi }) {
+    strapi.documents.use((context, next) => strapi.service('api::gallery.search-sync').middleware(context, next));
     strapi.documents.use(createSlugHistoryMiddleware(strapi));
     strapi.documents.use(createSolutionPagePathMiddleware(strapi));
     strapi.documents.use(createBusinessTopicHierarchyMiddleware(strapi));
@@ -37,11 +38,14 @@ module.exports = {
     await reserveSchemaTables(strapi, 'customer_interviews');
     await reserveSchemaTables(strapi, 'customer_interview_industries');
     await reserveSchemaTables(strapi, 'blog_');
+    await reserveSchemaTables(strapi, 'gallery_search_');
     userBehaviorQueue.start(strapi);
     strapi.service('api::gallery.notifications').start();
+    strapi.service('api::gallery.search-sync').start();
   },
 
   async destroy({ strapi }) {
+    await strapi.service('api::gallery.search-sync').stop();
     await strapi.service('api::gallery.notifications').stop();
     await userBehaviorQueue.stop();
   },

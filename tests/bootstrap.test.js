@@ -9,6 +9,7 @@ test('startup starts services and reserves Solution Page tables without importin
   const previousStrapi = global.strapi;
   const originalEnvironment = process.env.NODE_ENV;
   let mailStarted = false;
+  let searchStarted = false;
   let authorsInitialized = false;
   let versionsInitialized = false;
   let retainedTables = ['dora_scenarios'];
@@ -16,11 +17,12 @@ test('startup starts services and reserves Solution Page tables without importin
     'api::gallery.creator-operations': { async initialize() { authorsInitialized = true; } },
     'api::gallery.versions': { async initialize() { versionsInitialized = true; } },
     'api::gallery.notifications': { start() { mailStarted = true; } },
+    'api::gallery.search-sync': { start() { searchStarted = true; } },
   };
   const runtime = {
     db: {
       transaction: callback => callback(),
-      schema: { schema: { tables: [{ name: 'solution_pages' }, { name: 'solution_pages_cmps' }] } },
+      schema: { schema: { tables: [{ name: 'solution_pages' }, { name: 'solution_pages_cmps' }, { name: 'gallery_search_jobs' }] } },
     },
     plugin: () => ({ service: () => ({ getDefaultLocale: async () => 'en', find: async () => [{ code: 'en' }] }) }),
     service(uid) {
@@ -49,9 +51,10 @@ test('startup starts services and reserves Solution Page tables without importin
     await app.bootstrap({ strapi: runtime });
     assert.equal(startedWith, runtime);
     assert.equal(mailStarted, true);
+    assert.equal(searchStarted, true);
     assert.equal(authorsInitialized, true);
     assert.equal(versionsInitialized, true);
-    assert.deepEqual(retainedTables, ['dora_scenarios', 'solution_pages', 'solution_pages_cmps']);
+    assert.deepEqual(retainedTables, ['dora_scenarios', 'solution_pages', 'solution_pages_cmps', 'gallery_search_jobs']);
   } finally {
     queue.start = originalStart;
     if (previousStrapi === undefined) delete global.strapi;

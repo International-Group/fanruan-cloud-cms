@@ -17,6 +17,11 @@ module.exports = ({ env }) => ({
   signingSecret: env('GALLERY_ASSET_SECRET', ''),
   signedUrlSeconds: 900,
   siteUrl: env('GALLERY_SITE_URL', 'http://localhost:3000'),
+  search: {
+    host: env('GALLERY_MEILI_HOST', ''),
+    key: env('GALLERY_MEILI_WRITE_KEY', ''),
+    index: env('GALLERY_MEILI_INDEX', 'gallery_templates'),
+  },
   mail: {
     enabled: env.bool('GALLERY_MAIL_ENABLED', false),
     host: env('GALLERY_MAIL_HOST', ''), port: env.int('GALLERY_MAIL_PORT', 587),
