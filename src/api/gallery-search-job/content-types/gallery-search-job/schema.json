@@ -1,0 +1,22 @@
+{
+  "kind": "collectionType",
+  "collectionName": "gallery_search_jobs",
+  "info": {
+    "singularName": "gallery-search-job",
+    "pluralName": "gallery-search-jobs",
+    "displayName": "Gallery Search Job"
+  },
+  "options": { "draftAndPublish": false },
+  "pluginOptions": {
+    "content-manager": { "visible": false },
+    "content-type-builder": { "visible": false }
+  },
+  "attributes": {
+    "templateId": { "type": "string", "required": true, "private": true },
+    "attempts": { "type": "integer", "default": 0, "private": true },
+    "availableAt": { "type": "datetime", "private": true }
+  },
+  "indexes": [
+    { "name": "gallery_search_jobs_due_idx", "columns": ["available_at", "id"] }
+  ]
+}
